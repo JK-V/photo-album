@@ -1,8 +1,11 @@
 import Fastify from 'fastify';
 import cors from '@fastify/cors';
 import { sql } from 'drizzle-orm';
+import { ZodError } from 'zod';
 import { config } from './config.js';
 import { db } from './db/client.js';
+import { HttpError } from './lib/http-error.js';
+import { storageRoutes } from './routes/storage.routes.js';
 
 export async function buildServer() {
   const app = Fastify({
@@ -22,6 +25,31 @@ export async function buildServer() {
     credentials: true,
   });
 
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof ZodError) {
+      return reply.code(400).send({
+        message: error.issues[0]?.message ?? 'Invalid request data',
+        code: 'VALIDATION_ERROR',
+        issues: error.issues.map((issue) => ({
+          path: issue.path.join('.'),
+          message: issue.message,
+        })),
+      });
+    }
+    if (error instanceof HttpError) {
+      return reply.code(error.statusCode).send({ message: error.message, code: error.code });
+    }
+    const statusCode = (error as { statusCode?: number }).statusCode;
+    if (statusCode && statusCode >= 400 && statusCode < 500) {
+      return reply.code(statusCode).send({
+        message: (error as Error).message || 'Invalid request',
+        code: 'REQUEST_ERROR',
+      });
+    }
+    request.log.error(error);
+    return reply.code(500).send({ message: 'Internal server error', code: 'INTERNAL_ERROR' });
+  });
+
   app.get('/api/health', async () => {
     await db.execute(sql`select 1`);
     return {
@@ -30,6 +58,8 @@ export async function buildServer() {
       time: new Date().toISOString(),
     };
   });
+
+  await app.register(storageRoutes);
 
   return app;
 }

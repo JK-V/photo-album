@@ -1,9 +1,11 @@
 import { config } from './config.js';
 import { closeDatabase, runMigrations } from './db/migrate.js';
+import { ensureDefaultStorage } from './services/storage.service.js';
 import { buildServer } from './server.js';
 
 async function main() {
   await runMigrations();
+  await ensureDefaultStorage();
   const app = await buildServer();
 
   const shutdown = async (signal: string) => {

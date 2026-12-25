@@ -15,7 +15,7 @@
     "test": "npm run test -w @lumina/api",
     "db:up": "docker compose up -d db",
     "db:down": "docker compose down",
-    "s3:up": "docker compose --profile s3 up -d minio",
+    "s3:up": "docker compose --profile s3 up -d s3mock",
     "db:generate": "npm run db:generate -w @lumina/api",
     "db:migrate": "npm run db:migrate -w @lumina/api"
   },
