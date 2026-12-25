@@ -155,3 +155,9 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+# Lumina runtime data and local overrides
+/data/
+apps/*/data/
+*.local
+

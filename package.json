@@ -1,0 +1,35 @@
+{
+  "name": "lumina-photo-album",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Self-hosted, storage-flexible photo library with smart tier shifting.",
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c cyan,magenta \"npm run dev -w @lumina/api\" \"npm run dev -w @lumina/web\"",
+    "dev:api": "npm run dev -w @lumina/api",
+    "dev:web": "npm run dev -w @lumina/web",
+    "build": "npm run build -w @lumina/api && npm run build -w @lumina/web",
+    "typecheck": "npm run typecheck -w @lumina/api && npm run typecheck -w @lumina/web",
+    "test": "npm run test -w @lumina/api",
+    "db:up": "docker compose up -d db",
+    "db:down": "docker compose down",
+    "s3:up": "docker compose --profile s3 up -d minio",
+    "db:generate": "npm run db:generate -w @lumina/api",
+    "db:migrate": "npm run db:migrate -w @lumina/api"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  },
+  "allowScripts": {
+    "sharp@0.34.5": true,
+    "ffmpeg-static@5.3.0": true,
+    "esbuild@0.18.20": true,
+    "esbuild@0.25.12": true,
+    "esbuild@0.28.2": true
+  }
+}
