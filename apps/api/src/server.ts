@@ -5,6 +5,7 @@ import { ZodError } from 'zod';
 import { config } from './config.js';
 import { db } from './db/client.js';
 import { HttpError } from './lib/http-error.js';
+import { statsRoutes } from './routes/stats.routes.js';
 import { storageRoutes } from './routes/storage.routes.js';
 
 export async function buildServer() {
@@ -60,6 +61,7 @@ export async function buildServer() {
   });
 
   await app.register(storageRoutes);
+  await app.register(statsRoutes);
 
   return app;
 }

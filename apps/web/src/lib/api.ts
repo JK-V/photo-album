@@ -61,7 +61,13 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
 }
 
 export const apiGet = <T>(path: string) => api<T>(path);
-export const apiPost = <T>(path: string, body?: unknown) => api<T>(path, { method: 'POST', body });
+export const apiPost = <T>(path: string, body: unknown = {}) => api<T>(path, { method: 'POST', body });
 export const apiPatch = <T>(path: string, body?: unknown) => api<T>(path, { method: 'PATCH', body });
 export const apiPut = <T>(path: string, body?: unknown) => api<T>(path, { method: 'PUT', body });
 export const apiDelete = <T>(path: string) => api<T>(path, { method: 'DELETE' });
+
+export function getApiErrorMessage(error: unknown, fallback = 'Something went wrong. Please try again.'): string {
+  if (error instanceof ApiError) return error.message || fallback;
+  if (error instanceof Error) return error.message || fallback;
+  return fallback;
+}

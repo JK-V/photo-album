@@ -2,7 +2,8 @@ import { Navigate, Route, Routes } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { SectionPlaceholder } from '@/pages/SectionPlaceholder';
 import { PhotosPage } from '@/pages/PhotosPage';
-import { Archive, Copy, HardDrive, Heart, LibraryBig, Trash2 } from 'lucide-react';
+import { StoragePage } from '@/pages/StoragePage';
+import { Archive, Copy, Heart, LibraryBig, Trash2 } from 'lucide-react';
 
 export default function App() {
   return (
@@ -64,17 +65,7 @@ export default function App() {
             />
           }
         />
-        <Route
-          path="storage"
-          element={
-            <SectionPlaceholder
-              title="Storage"
-              description="Choose where originals live and let smart shift cut your storage bill."
-              icon={HardDrive}
-              accent="Local disk, S3, R2, B2 and more"
-            />
-          }
-        />
+        <Route path="storage" element={<StoragePage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>
