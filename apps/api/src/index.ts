@@ -1,5 +1,6 @@
-import { config } from './config.js';
+﻿import { config } from './config.js';
 import { closeDatabase, runMigrations } from './db/migrate.js';
+import { startWorker, stopWorker } from './jobs/worker.js';
 import { ensureDefaultStorage } from './services/storage.service.js';
 import { buildServer } from './server.js';
 
@@ -8,8 +9,19 @@ async function main() {
   await ensureDefaultStorage();
   const app = await buildServer();
 
+  startWorker({
+    logger: {
+      info: (details, message) => app.log.info(details, message),
+      error: (details, message) => app.log.error(details, message),
+    },
+  });
+
+  let shuttingDown = false;
   const shutdown = async (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     app.log.info({ signal }, 'Shutting down');
+    await stopWorker();
     await app.close();
     await closeDatabase();
     process.exit(0);

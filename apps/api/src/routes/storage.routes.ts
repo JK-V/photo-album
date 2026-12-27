@@ -3,9 +3,8 @@ import { z } from 'zod';
 import {
   createStorageLocation,
   deleteStorageLocation,
-  getStorageLocationRow,
+  getStorageLocationDto,
   listStorageLocations,
-  serializeStorageLocation,
   setPrimaryStorageLocation,
   testConnection,
   testSavedStorageLocation,
@@ -132,8 +131,7 @@ export async function storageRoutes(app: FastifyInstance): Promise<void> {
 
   app.get('/api/storage/locations/:id', async (request) => {
     const id = uuidSchema.parse((request.params as { id: string }).id);
-    const row = await getStorageLocationRow(id);
-    return { location: serializeStorageLocation(row) };
+    return { location: await getStorageLocationDto(id) };
   });
 
   app.post('/api/storage/test', async (request) => {

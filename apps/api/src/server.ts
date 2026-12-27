@@ -1,10 +1,13 @@
-import Fastify from 'fastify';
+﻿import Fastify from 'fastify';
 import cors from '@fastify/cors';
+import multipart from '@fastify/multipart';
 import { sql } from 'drizzle-orm';
 import { ZodError } from 'zod';
 import { config } from './config.js';
 import { db } from './db/client.js';
 import { HttpError } from './lib/http-error.js';
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_FILES } from './lib/file-types.js';
+import { assetRoutes } from './routes/assets.routes.js';
 import { statsRoutes } from './routes/stats.routes.js';
 import { storageRoutes } from './routes/storage.routes.js';
 
@@ -24,6 +27,17 @@ export async function buildServer() {
   await app.register(cors, {
     origin: config.webOrigin,
     credentials: true,
+    exposedHeaders: ['Content-Range', 'Accept-Ranges', 'Content-Length', 'Content-Disposition'],
+  });
+
+  await app.register(multipart, {
+    limits: {
+      fileSize: MAX_UPLOAD_BYTES,
+      files: MAX_UPLOAD_FILES,
+      fields: 10,
+      parts: 20,
+      fieldSize: 1024 * 1024,
+    },
   });
 
   app.setErrorHandler((error, request, reply) => {
@@ -62,6 +76,7 @@ export async function buildServer() {
 
   await app.register(storageRoutes);
   await app.register(statsRoutes);
+  await app.register(assetRoutes);
 
   return app;
 }

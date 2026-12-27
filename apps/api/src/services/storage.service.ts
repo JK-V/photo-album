@@ -3,7 +3,7 @@ import path from 'node:path';
 import { and, eq, sql } from 'drizzle-orm';
 import { config, repoRoot } from '../config.js';
 import { db } from '../db/client.js';
-import { storageLocations, type StorageLocationRow } from '../db/schema.js';
+import { assetDerivatives, assets, storageLocations, type StorageLocationRow } from '../db/schema.js';
 import { decryptJson, encryptJson } from '../lib/crypto.js';
 import { badRequest, conflict, notFound } from '../lib/http-error.js';
 import { LocalStorageAdapter } from '../storage/local.adapter.js';
@@ -152,9 +152,58 @@ export async function getPrimaryStorageLocation(): Promise<StorageLocationRow> {
   return row;
 }
 
+export async function getStorageUsageMap(): Promise<Map<string, StorageUsage>> {
+  const usage = new Map<string, StorageUsage>();
+  const getEntry = (locationId: string): StorageUsage => {
+    let entry = usage.get(locationId);
+    if (!entry) {
+      entry = { usedBytes: 0, assetCount: 0, derivativeBytes: 0, derivativeCount: 0 };
+      usage.set(locationId, entry);
+    }
+    return entry;
+  };
+
+  const assetRows = await db
+    .select({
+      locationId: assets.storageLocationId,
+      usedBytes: sql<string>`coalesce(sum(${assets.sizeBytes}), 0)`,
+      assetCount: sql<number>`count(*)::int`,
+    })
+    .from(assets)
+    .groupBy(assets.storageLocationId);
+  for (const row of assetRows) {
+    const entry = getEntry(row.locationId);
+    entry.usedBytes = Number(row.usedBytes);
+    entry.assetCount = Number(row.assetCount);
+  }
+
+  const derivativeRows = await db
+    .select({
+      locationId: assetDerivatives.storageLocationId,
+      derivativeBytes: sql<string>`coalesce(sum(${assetDerivatives.sizeBytes}), 0)`,
+      derivativeCount: sql<number>`count(*)::int`,
+    })
+    .from(assetDerivatives)
+    .groupBy(assetDerivatives.storageLocationId);
+  for (const row of derivativeRows) {
+    const entry = getEntry(row.locationId);
+    entry.derivativeBytes = Number(row.derivativeBytes);
+    entry.derivativeCount = Number(row.derivativeCount);
+  }
+
+  return usage;
+}
+
+export async function getStorageLocationDto(id: string): Promise<StorageLocationDto> {
+  const row = await getStorageLocationRow(id);
+  const usage = await getStorageUsageMap();
+  return serializeStorageLocation(row, usage.get(id));
+}
+
 export async function listStorageLocations(): Promise<StorageLocationDto[]> {
   const rows = await listStorageLocationRows();
-  return rows.map((row) => serializeStorageLocation(row));
+  const usage = await getStorageUsageMap();
+  return rows.map((row) => serializeStorageLocation(row, usage.get(row.id)));
 }
 
 export async function testConnection(input: {
@@ -288,7 +337,8 @@ export async function updateStorageLocation(id: string, input: LocationWriteInpu
     })
     .where(eq(storageLocations.id, id))
     .returning();
-  return serializeStorageLocation(row);
+  const usage = await getStorageUsageMap();
+  return serializeStorageLocation(row, usage.get(id));
 }
 
 export async function deleteStorageLocation(id: string): Promise<void> {
@@ -296,7 +346,20 @@ export async function deleteStorageLocation(id: string): Promise<void> {
   if (row.isPrimary) throw conflict('The primary storage location cannot be deleted. Set another location as primary first.');
   const rows = await db.select({ id: storageLocations.id }).from(storageLocations);
   if (rows.length <= 1) throw conflict('At least one storage location is required.');
-  // Asset/derivative reference checks are added alongside the asset schema.
+  const [assetRef] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(assets)
+    .where(eq(assets.storageLocationId, id));
+  const [derivativeRef] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(assetDerivatives)
+    .where(eq(assetDerivatives.storageLocationId, id));
+  if ((assetRef?.count ?? 0) > 0 || (derivativeRef?.count ?? 0) > 0) {
+    throw conflict(
+      'This storage location still holds assets or previews. Move or delete them before removing it.',
+      'STORAGE_LOCATION_IN_USE',
+    );
+  }
   await db.delete(storageLocations).where(eq(storageLocations.id, id));
 }
 
